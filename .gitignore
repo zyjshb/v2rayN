@@ -1,0 +1,17 @@
+# Sensitive runtime artifacts and credentials
+*.env
+.env
+.env.*
+node_links.txt
+clash_verge.yaml
+clash_verge_profile_*.yaml
+*.key
+*.crt
+*.pem
+
+# OS and temporary files
+.DS_Store
+Thumbs.db
+*.log
+*.bak
+*.tmp

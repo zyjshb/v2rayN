@@ -1,8 +1,8 @@
 # ==============================================================================
-# Clash Verge / Mihomo (Clash.Meta) - Hysteria 2 通用狂暴千兆模板 (满血防污染版)
+# Clash Verge / Mihomo (Clash.Meta) - Hysteria 2 v4.0 安全极速通用模板
 # 文件名称: clash_hysteria2_template.yaml
-# 使用说明: 请使用文本编辑器打开此文件，将下方【proxies】区域的参数替换为你自己的节点信息
-# 注意事项: 本模板不包含任何个人隐私数据，请根据你的 hy2:// 链接修改对应占位符！
+# 使用说明: 请将下方【proxies】区域的占位参数与 external-controller secret 替换为你的真实信息
+# 提示: 若使用本项目 v4.0 安装脚本，直接在服务器执行 `v2rayn clash` 即可导出填好指纹的成品配置！
 # ==============================================================================
 
 port: 7890
@@ -14,8 +14,9 @@ log-level: warning
 ipv6: false
 unified-delay: true
 tcp-concurrent: true
-find-process-mode: strict
+find-process-mode: off
 external-controller: 127.0.0.1:9097
+secret: "ChangeMeToRandomSecret"
 geodata-mode: true
 
 # ------------------------------------------------------------------------------
@@ -35,23 +36,26 @@ sniffer:
   skip-domain:
     - "+.push.apple.com"
     - "+.challenges.cloudflare.com"
+    - "+.turnstile.com"
 
 # ------------------------------------------------------------------------------
-# 防污染极速 DNS (采用加密 DoH + Fake-IP 过滤，秒开网页且防止 Windows 网络感叹号)
+# 防污染极速 DoH DNS (国内外彻底分流 + Fake-IP 过滤)
 # ------------------------------------------------------------------------------
 dns:
   enable: true
   listen: 127.0.0.1:1053
   ipv6: false
-  prefer-h3: true
+  prefer-h3: false
   enhanced-mode: fake-ip
   fake-ip-range: 198.18.0.1/16
   fake-ip-filter:
     - "*.lan"
     - "*.local"
+    - "*.arpa"
     - "+.msftconnecttest.com"
     - "+.msftncsi.com"
     - "localhost.ptlogin2.qq.com"
+    - "localhost.sec.qq.com"
     - "+.srv.nintendo.net"
     - "+.stun.playstation.net"
     - "xbox.*.microsoft.com"
@@ -59,12 +63,27 @@ dns:
     - "+.stun.*"
     - "time.*.com"
     - "ntp.*.com"
+    - "+.market.xiaomi.com"
   default-nameserver:
     - 223.5.5.5
     - 119.29.29.29
-  nameserver:
+  respect-rules: true
+  proxy-server-nameserver:
     - https://dns.alidns.com/dns-query
     - https://doh.pub/dns-query
+    - 223.5.5.5
+  direct-nameserver:
+    - https://dns.alidns.com/dns-query
+    - https://doh.pub/dns-query
+    - 223.5.5.5
+  nameserver-policy:
+    "geosite:cn,private":
+      - https://dns.alidns.com/dns-query
+      - https://doh.pub/dns-query
+      - 223.5.5.5
+  nameserver:
+    - https://1.1.1.1/dns-query
+    - https://8.8.8.8/dns-query
 
 # ------------------------------------------------------------------------------
 # 节点配置区域 (核心修改区域：请根据你的 hy2:// 链接对应替换)
@@ -73,16 +92,17 @@ proxies:
   - name: "⚡ 我的Hysteria2节点"      # [自定义] 节点在客户端里显示的名称
     type: hysteria2                 # [固定值] 协议类型必须为 hysteria2
     server: 1.2.3.4                 # [修改] 服务器公网 IP 地址或你的解析域名
-    port: 25000                     # [修改] 服务器对应的 Hysteria 2 端口
+    port: 57149                     # [修改] 服务器对应的 Hysteria 2 主端口
     # ports: 20000-50000            # [可选防封] 若服务端已开启端口跳跃，可取消此行注释实现动态端口横跳
-    # hop-interval: 30              # [可选防封] 每 30 秒自动切换一次通信端口，彻底粉碎运营商 UDP 限速
+    # hop-interval: 30              # [可选防封] 每 30 秒自动切换一次通信端口，粉碎运营商单端口限速
     password: "YourPasswordHere"    # [修改] 你的连接认证密码 (注意保留英文双引号)
-    sni: turn.live.com              # [修改] SNI 伪装域名 (如 turn.live.com 或你的域名)
-    skip-cert-verify: true          # [设置] 若为自签证书/insecure=1请填 true；若有正规证书填 false
+    sni: www.microsoft.com          # [修改] SNI 伪装域名 (与服务端证书 CN 一致)
+    skip-cert-verify: false         # [安全推荐] 配合下方 fingerprint 或 ACME 真实证书设为 false；仅临时测试无指纹才改 true 并删去 fingerprint
+    fingerprint: "0000000000000000000000000000000000000000000000000000000000000000" # [修改] 填入 hy2:// 链接中 pinSHA256= 的 64 位十六进制指纹
     alpn:
       - h3                          # [固定值] HTTP/3 协商标准
-    up: "100 Mbps"                  # [性能] 客户端上行期望 (推荐 50~100 Mbps)
-    down: "1000 Mbps"               # [性能] 客户端下行期望 (填 1000 Mbps 激活 Brutal 满血千兆发包)
+    up: "50 Mbps"                   # [性能] 建议设为本地真实上行宽带的 80%~90% (避免盲目过大引起拥塞)
+    down: "300 Mbps"                # [性能] 建议设为本地真实下行宽带的 80%~90% (千兆宽带可设为 800~1000 Mbps)
 
 # ------------------------------------------------------------------------------
 # 策略组配置 (已绑定上面的节点名称)
@@ -100,28 +120,196 @@ proxy-groups:
       - "⚡ 我的Hysteria2节点"      # 专门走大模型流量 (ChatGPT / Claude / Gemini / Grok)
 
 # ------------------------------------------------------------------------------
-# 分流规则 (国内直连不耗流量，海外与 AI 智能分流走代理)
+# 分流规则 (防 DoH 回环 + 国内直连 + 海外与 AI 智能分流)
 # ------------------------------------------------------------------------------
 rules:
+  # 防止代理节点与 DoH 解析形成回环（若代理服务器为固定 IP，建议额外加 - IP-CIDR,你的服务器IP/32,DIRECT,no-resolve）
+  - DOMAIN,dns.alidns.com,DIRECT
+  - DOMAIN,doh.pub,DIRECT
+  - IP-CIDR,1.1.1.1/32,PROXY,no-resolve
+  - IP-CIDR,1.0.0.1/32,PROXY,no-resolve
+  - IP-CIDR,8.8.8.8/32,PROXY,no-resolve
+  - IP-CIDR,8.8.4.4/32,PROXY,no-resolve
+  # 证书吊销检查 (OCSP/CRL) 与人机验证 (必须走代理防止吊销失败/无限转圈)
+  - DOMAIN-SUFFIX,pki.goog,PROXY
+  - DOMAIN-SUFFIX,digicert.com,PROXY
+  - DOMAIN-SUFFIX,sectigo.com,PROXY
+  - DOMAIN-SUFFIX,usertrust.com,PROXY
+  - DOMAIN-SUFFIX,letsencrypt.org,PROXY
+  - DOMAIN-SUFFIX,lencr.org,PROXY
+  - DOMAIN-SUFFIX,identrust.com,PROXY
+  - DOMAIN-SUFFIX,globalsign.com,PROXY
+  - DOMAIN-SUFFIX,entrust.net,PROXY
+  - DOMAIN-SUFFIX,challenges.cloudflare.com,PROXY
+  - DOMAIN-SUFFIX,turnstile.com,PROXY
+  - DOMAIN-SUFFIX,hcaptcha.com,PROXY
+  - DOMAIN-SUFFIX,recaptcha.net,PROXY
+  - DOMAIN-SUFFIX,arkoselabs.com,AI
   # 顶级 AI 大模型智能分流
   - DOMAIN-SUFFIX,grok.com,AI
   - DOMAIN-SUFFIX,x.ai,AI
   - DOMAIN-SUFFIX,openai.com,AI
   - DOMAIN-SUFFIX,chatgpt.com,AI
+  - DOMAIN-SUFFIX,oaistatic.com,AI
+  - DOMAIN-SUFFIX,oaiusercontent.com,AI
+  - DOMAIN-SUFFIX,auth0.com,AI
   - DOMAIN-SUFFIX,claude.ai,AI
   - DOMAIN-SUFFIX,anthropic.com,AI
+  - DOMAIN-SUFFIX,claudeusercontent.com,AI
   - DOMAIN-SUFFIX,gemini.google.com,AI
+  - DOMAIN-SUFFIX,bard.google.com,AI
+  - DOMAIN-SUFFIX,aistudio.google.com,AI
+  - DOMAIN-SUFFIX,makersuite.google.com,AI
   - DOMAIN-SUFFIX,notebooklm.google.com,AI
+  - DOMAIN-SUFFIX,notebooklm.google,AI
+  - DOMAIN-SUFFIX,jules.google.com,AI
+  - DOMAIN-SUFFIX,labs.google,AI
+  - DOMAIN-SUFFIX,deepmind.com,AI
+  - DOMAIN-SUFFIX,deepmind.google,AI
+  - DOMAIN-SUFFIX,ai.google.dev,AI
+  - DOMAIN-SUFFIX,generativelanguage.googleapis.com,AI
+  - DOMAIN-SUFFIX,proactivebackend-pa.googleapis.com,AI
+  - DOMAIN-SUFFIX,alkalimakersuite-pa.clients6.google.com,AI
+  - DOMAIN-SUFFIX,clients6.google.com,AI
+  - DOMAIN-SUFFIX,one.google.com,AI
   - DOMAIN-SUFFIX,perplexity.ai,AI
-  # 谷歌、GitHub 与主流海外视听
-  - DOMAIN-SUFFIX,google.com,PROXY
-  - DOMAIN-SUFFIX,youtube.com,PROXY
-  - DOMAIN-SUFFIX,googlevideo.com,PROXY
+  - DOMAIN-SUFFIX,pplx.ai,AI
+  - DOMAIN-SUFFIX,cursor.sh,AI
+  - DOMAIN-SUFFIX,cursor.com,AI
+  - DOMAIN-SUFFIX,midjourney.com,AI
+  - DOMAIN-SUFFIX,huggingface.co,AI
+  - DOMAIN-SUFFIX,hf.co,AI
+  - DOMAIN-SUFFIX,poe.com,AI
+  - DOMAIN-SUFFIX,copilot.microsoft.com,AI
+  - GEOSITE,openai,AI
+  - GEOSITE,anthropic,AI
+  # 谷歌、YouTube 全家桶（包含静态资源 gstatic/googleapis，防止误判国内直连）
+  - DOMAIN-SUFFIX,gstatic.com,PROXY
+  - DOMAIN-SUFFIX,gstatic.cn,PROXY
+  - DOMAIN-SUFFIX,googleapis.com,PROXY
+  - DOMAIN-SUFFIX,googleapis.cn,PROXY
+  - DOMAIN-SUFFIX,googleusercontent.com,PROXY
+  - DOMAIN-SUFFIX,ggpht.com,PROXY
+  - DOMAIN-SUFFIX,ggpht.cn,PROXY
+  - DOMAIN-SUFFIX,gvt1.com,PROXY
+  - DOMAIN-SUFFIX,gvt2.com,PROXY
+  - DOMAIN-SUFFIX,gvt3.com,PROXY
+  - DOMAIN-SUFFIX,1e100.net,PROXY
+  - DOMAIN-SUFFIX,withgoogle.com,PROXY
+  - DOMAIN-SUFFIX,google.dev,PROXY
+  - DOMAIN-SUFFIX,goog,PROXY
+  - DOMAIN-SUFFIX,g.co,PROXY
+  - DOMAIN-SUFFIX,goo.gl,PROXY
+  - DOMAIN-SUFFIX,youtu.be,PROXY
   - DOMAIN-SUFFIX,ytimg.com,PROXY
+  - DOMAIN-SUFFIX,googlevideo.com,PROXY
+  - DOMAIN-SUFFIX,youtube.com,PROXY
+  - DOMAIN-SUFFIX,youtube-nocookie.com,PROXY
+  - DOMAIN-SUFFIX,google.com,PROXY
+  - DOMAIN-SUFFIX,google.co.jp,PROXY
+  - DOMAIN-SUFFIX,google.com.hk,PROXY
+  - DOMAIN-SUFFIX,google.cn,PROXY
+  - DOMAIN-SUFFIX,android.com,PROXY
+  - DOMAIN-SUFFIX,firebaseio.com,PROXY
+  - DOMAIN-SUFFIX,2mdn.net,PROXY
+  - DOMAIN-SUFFIX,doubleclick.net,PROXY
+  - DOMAIN-SUFFIX,googlesyndication.com,PROXY
+  - DOMAIN-SUFFIX,googletagmanager.com,PROXY
+  - DOMAIN-SUFFIX,googletagservices.com,PROXY
+  - DOMAIN-SUFFIX,google-analytics.com,PROXY
+  - DOMAIN-KEYWORD,google,PROXY
+  - GEOSITE,google,PROXY
+  - GEOSITE,youtube,PROXY
+  # 全球常用 CDN 与静态资源加速域
+  - DOMAIN-SUFFIX,cloudflare.com,PROXY
+  - DOMAIN-SUFFIX,cloudflare-dns.com,PROXY
+  - DOMAIN-SUFFIX,workers.dev,PROXY
+  - DOMAIN-SUFFIX,pages.dev,PROXY
+  - DOMAIN-SUFFIX,fastly.net,PROXY
+  - DOMAIN-SUFFIX,fastlylb.net,PROXY
+  - DOMAIN-SUFFIX,jsdelivr.net,PROXY
+  - DOMAIN-SUFFIX,unpkg.com,PROXY
+  - DOMAIN-SUFFIX,amazonaws.com,PROXY
+  - DOMAIN-SUFFIX,cloudfront.net,PROXY
+  - DOMAIN-SUFFIX,akamaized.net,PROXY
+  - DOMAIN-SUFFIX,akamaihd.net,PROXY
+  - DOMAIN-SUFFIX,edgekey.net,PROXY
+  - DOMAIN-SUFFIX,edgesuite.net,PROXY
+  - DOMAIN-SUFFIX,stripe.com,PROXY
+  - DOMAIN-SUFFIX,stripe.network,PROXY
+  - DOMAIN-SUFFIX,gravatar.com,PROXY
+  - DOMAIN-SUFFIX,wp.com,PROXY
+  # 主流海外社交、创作、流媒体与开发者平台
+  - DOMAIN-SUFFIX,instagram.com,PROXY
+  - DOMAIN-SUFFIX,cdninstagram.com,PROXY
+  - DOMAIN-SUFFIX,facebook.com,PROXY
+  - DOMAIN-SUFFIX,fbcdn.net,PROXY
+  - DOMAIN-SUFFIX,fb.com,PROXY
+  - DOMAIN-SUFFIX,threads.net,PROXY
+  - DOMAIN-SUFFIX,whatsapp.com,PROXY
+  - DOMAIN-SUFFIX,whatsapp.net,PROXY
+  - DOMAIN-SUFFIX,meta.com,PROXY
+  - DOMAIN-SUFFIX,twitter.com,PROXY
+  - DOMAIN-SUFFIX,x.com,PROXY
+  - DOMAIN-SUFFIX,twimg.com,PROXY
+  - DOMAIN-SUFFIX,t.co,PROXY
+  - DOMAIN-SUFFIX,patreon.com,PROXY
+  - DOMAIN-SUFFIX,patreonusercontent.com,PROXY
+  - DOMAIN-SUFFIX,pixiv.net,PROXY
+  - DOMAIN-SUFFIX,pximg.net,PROXY
+  - DOMAIN-SUFFIX,reddit.com,PROXY
+  - DOMAIN-SUFFIX,redd.it,PROXY
+  - DOMAIN-SUFFIX,redditmedia.com,PROXY
+  - DOMAIN-SUFFIX,redditstatic.com,PROXY
+  - DOMAIN-SUFFIX,discord.com,PROXY
+  - DOMAIN-SUFFIX,discordapp.com,PROXY
+  - DOMAIN-SUFFIX,discordapp.net,PROXY
+  - DOMAIN-SUFFIX,discord.gg,PROXY
+  - DOMAIN-SUFFIX,telegram.org,PROXY
+  - DOMAIN-SUFFIX,t.me,PROXY
+  - DOMAIN-SUFFIX,tdesktop.com,PROXY
+  - DOMAIN-SUFFIX,tiktok.com,PROXY
+  - DOMAIN-SUFFIX,tiktokv.com,PROXY
+  - DOMAIN-SUFFIX,tiktokcdn.com,PROXY
+  - DOMAIN-SUFFIX,musical.ly,PROXY
+  - DOMAIN-SUFFIX,byteoversea.com,PROXY
+  - DOMAIN-SUFFIX,ibytedtos.com,PROXY
+  - DOMAIN-SUFFIX,twitch.tv,PROXY
+  - DOMAIN-SUFFIX,ttvnw.net,PROXY
+  - DOMAIN-SUFFIX,jtvnw.net,PROXY
+  - DOMAIN-SUFFIX,spotify.com,PROXY
+  - DOMAIN-SUFFIX,scdn.co,PROXY
+  - DOMAIN-SUFFIX,netflix.com,PROXY
+  - DOMAIN-SUFFIX,nflxvideo.net,PROXY
+  - DOMAIN-SUFFIX,nflximg.net,PROXY
+  - DOMAIN-SUFFIX,nflxext.com,PROXY
   - DOMAIN-SUFFIX,github.com,PROXY
   - DOMAIN-SUFFIX,githubusercontent.com,PROXY
-  - DOMAIN-KEYWORD,google,PROXY
-  # 局域网与国内网站直连（不走代理，省服务器流量）
+  - DOMAIN-SUFFIX,githubassets.com,PROXY
+  - DOMAIN-SUFFIX,github.io,PROXY
+  - DOMAIN-SUFFIX,gitlab.com,PROXY
+  - DOMAIN-SUFFIX,stackoverflow.com,PROXY
+  - DOMAIN-SUFFIX,sstatic.net,PROXY
+  - DOMAIN-SUFFIX,wikipedia.org,PROXY
+  - DOMAIN-SUFFIX,wikimedia.org,PROXY
+  - DOMAIN-SUFFIX,medium.com,PROXY
+  - DOMAIN-SUFFIX,docker.com,PROXY
+  - DOMAIN-SUFFIX,docker.io,PROXY
+  - DOMAIN-SUFFIX,npmjs.org,PROXY
+  - DOMAIN-SUFFIX,npmjs.com,PROXY
+  - DOMAIN-SUFFIX,pypi.org,PROXY
+  - DOMAIN-SUFFIX,pythonhosted.org,PROXY
+  - DOMAIN-SUFFIX,vercel.app,PROXY
+  - DOMAIN-SUFFIX,vercel.com,PROXY
+  - DOMAIN-SUFFIX,netlify.app,PROXY
+  - GEOSITE,github,PROXY
+  - GEOSITE,twitter,PROXY
+  - GEOSITE,facebook,PROXY
+  - GEOSITE,telegram,PROXY
+  # 全局 GeoSite / GeoIP 智能分流兜底
+  - GEOSITE,geolocation-!cn,PROXY
+  - GEOSITE,private,DIRECT,no-resolve
+  - GEOSITE,cn,DIRECT
   - GEOIP,LAN,DIRECT,no-resolve
   - GEOIP,CN,DIRECT
   # 其他未命中规则的海外网站默认走代理
