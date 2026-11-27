@@ -546,7 +546,7 @@ install_or_upgrade_cores() {
         log_err "[错误] 核心组件安装后未找到可执行文件 (/usr/local/bin/xray 或 /usr/local/bin/hysteria)。"
         exit 1
     fi
-    log_ok "   -> 双核就绪: $(/usr/local/bin/xray version 2>/dev/null | head -n1 || echo 'xray') | $(/usr/local/bin/hysteria version 2>/dev/null | awk '/Version:/{print $2; exit}' || echo 'hysteria2')"
+    log_ok "   -> 双核就绪: $(/usr/local/bin/xray version 2>/dev/null | awk 'NR==1{print $1, $2}' || echo 'xray') | $(/usr/local/bin/hysteria version 2>/dev/null | awk '/Version:/{print $2; exit}' || echo 'hysteria2')"
 }
 
 select_best_reality_sni() {
@@ -646,12 +646,8 @@ render_xray_config() {
       "protocol": "socks",
       "tag": "warp",
       "settings": {
-        "servers": [
-          {
-            "address": "127.0.0.1",
-            "port": 40000
-          }
-        ]
+        "address": "127.0.0.1",
+        "port": 40000
       }
     }'
         warp_rule='
@@ -670,7 +666,7 @@ render_xray_config() {
 
     mkdir -p "$(dirname "$XRAY_CFG")"
     local tmp_xray
-    tmp_xray="$(mktemp "${XRAY_CFG}.tmp.XXXXXX")"
+    tmp_xray="$(mktemp --suffix=.json "${XRAY_CFG}.tmp.XXXXXX")"
 
     cat << XRAY_EOF > "$tmp_xray"
 {
@@ -771,13 +767,20 @@ XRAY_EOF
         log_err "[错误] 生成的 Xray JSON 配置语法无效，已中止覆盖。"
         exit 1
     fi
-    if ! /usr/local/bin/xray run -test -c "$tmp_xray" >/dev/null 2>&1; then
+    local xray_test_out=""
+    if ! xray_test_out=$(/usr/local/bin/xray run -test -format=json -c "$tmp_xray" 2>&1); then
         rm -f "$tmp_xray"
-        log_err "[错误] Xray 核心校验配置未通过 (xray run -test)，请检查参数。"
+        log_err "[错误] Xray 核心校验配置未通过 (xray run -test)，详细报错如下："
+        echo "$xray_test_out" >&2
         exit 1
     fi
     mv -f "$tmp_xray" "$XRAY_CFG"
-    chmod 644 "$XRAY_CFG"
+    if id -u xray >/dev/null 2>&1; then
+        chown root:xray "$XRAY_CFG"
+        chmod 640 "$XRAY_CFG"
+    else
+        chmod 644 "$XRAY_CFG"
+    fi
 }
 
 render_hysteria_config() {
@@ -1476,7 +1479,7 @@ v2rayn_doctor() {
     local xray_state hy2_state
     xray_state=$(systemctl is-active xray 2>/dev/null || echo inactive)
     hy2_state=$(systemctl is-active hysteria-server 2>/dev/null || echo inactive)
-    echo "xray     : ${xray_state} ($(/usr/local/bin/xray version 2>/dev/null | head -n1 || echo 未安装))"
+    echo "xray     : ${xray_state} ($(/usr/local/bin/xray version 2>/dev/null | awk 'NR==1{print $1, $2}' || echo 未安装))"
     echo "hysteria : ${hy2_state} ($(/usr/local/bin/hysteria version 2>/dev/null | awk '/Version:/{print $2; exit}' || echo 未安装))"
     if [ -n "${PORT:-}" ]; then
         local tcp_ok="未监听" udp_ok="未监听"
